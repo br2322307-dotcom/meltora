@@ -5,7 +5,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      "/api": "http://127.0.0.1:5000",
+      "/api": "meltoraserver-mzolryh9y-br2322307-dotcom.vercel.app",
     },
   },
 });
