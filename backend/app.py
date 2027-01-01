@@ -1,5 +1,6 @@
 import os
 import json
+import tempfile
 import time
 import re
 import hmac
@@ -26,8 +27,25 @@ from db import (
 
 # Static folder points to Vite production build
 DIST_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "../my-react-app/dist"))
-GENERATED_MEDIA_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "generated_media"))
-os.makedirs(GENERATED_MEDIA_DIR, exist_ok=True)
+
+
+def _resolve_media_dir() -> str:
+    """Returns a writable media folder (uses /tmp on read-only serverless hosts like Vercel)."""
+    candidates = []
+    if os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"):
+        candidates.append(os.path.join(tempfile.gettempdir(), "meltora_generated_media"))
+    candidates.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "generated_media")))
+    candidates.append(os.path.join(tempfile.gettempdir(), "meltora_generated_media"))
+    for path in candidates:
+        try:
+            os.makedirs(path, exist_ok=True)
+            return path
+        except OSError:
+            continue
+    return tempfile.gettempdir()
+
+
+GENERATED_MEDIA_DIR = _resolve_media_dir()
 app = Flask(__name__, static_folder=DIST_DIR, static_url_path="/_flask_static")
 
 
@@ -982,7 +1000,7 @@ def _save_generated_image(db, raw_bytes: bytes, mime_type: str = "image/png"):
             return cloud_url
     except Exception:
         pass
-    out_path = os.path.join(GENERATED_MEDIA_DIR, filename)
+    out_path = os.path.join(_resolve_media_dir(), filename)
     with open(out_path, "wb") as f:
         f.write(raw_bytes)
     return f"/api/media/{filename}"
@@ -1966,7 +1984,7 @@ def api_upload_image():
         if not raw_bytes:
             return jsonify({"success": False, "error": "No valid image file provided."}), 400
         fname = f"upload_{uuid.uuid4().hex[:12]}.{ext}"
-        fpath = os.path.join(GENERATED_MEDIA_DIR, fname)
+        fpath = os.path.join(_resolve_media_dir(), fname)
         with open(fpath, "wb") as f:
             f.write(raw_bytes)
         return jsonify({
