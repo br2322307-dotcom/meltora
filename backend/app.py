@@ -360,33 +360,65 @@ def _merge_section_settings(raw_val):
             cat_key = _clean_category_slug(raw_key, "")
             if not cat_key or not isinstance(sec_val, dict):
                 continue
+            default_palette = {
+                "chocolate": ("#4A2418", "#FFFDF9", "Cocoa"),
+                "ghee": ("#FFCB3D", "#231710", "Gold"),
+                "nuts": ("#A9BF5A", "#231710", "Crunch"),
+                "peanut": ("#A9BF5A", "#231710", "Crunch"),
+                "cookies": ("#E88A4A", "#231710", "Crisp"),
+            }
             if cat_key in merged:
                 merged[cat_key].update(sec_val)
+                target = merged[cat_key]
             else:
-                pretty = cat_key.replace("-", " ").title()
-                base_template = {
+                pretty = cat_key.replace("-", " ").capitalize()
+                bg_def, txt_def, giant_def = default_palette.get(
+                    cat_key, ("#FFCB3D", "#231710", pretty.upper())
+                )
+                target = {
+                    "name": pretty,
+                    "giantWord": giant_def,
+                    "bgColor": bg_def,
+                    "textColor": txt_def,
+                    "cutoutImage": "",
+                    "status": "soon",
+                    "order": len(merged),
                     "visible": True,
                     "sortOrder": len(merged),
-                    "emoji": "✨",
-                    "title": f"Our {pretty} Collection",
-                    "subtitle": f"Explore handcrafted {pretty.lower()} selection",
+                    "title": f"{pretty} collection",
+                    "subtitle": f"Handcrafted {pretty.lower()} selection",
                     "cardTitle": pretty,
-                    "cardSubtitle": "Explore Collection",
+                    "cardSubtitle": "Explore collection",
                     "imageUrl": "",
-                    "theme": "emerald-gold",
-                    "cardStyle": "match",
-                    "cardBg": "",
-                    "cardText": "",
-                    "cardBorder": "",
                     "textAlign": "center",
                     "layout": "scroll",
-                    "customBg": "#040C07",
-                    "customBgEnd": "#0E2F1E",
-                    "customAccent": "#F8CA49",
-                    "customText": "#FFFFFF",
                 }
-                base_template.update(sec_val)
-                merged[cat_key] = base_template
+                target.update(sec_val)
+                merged[cat_key] = target
+
+            bg_def, txt_def, giant_def = default_palette.get(
+                cat_key, ("#FFFDF9", "#231710", str(target.get("name") or cat_key).capitalize())
+            )
+            target["name"] = str(target.get("name") or target.get("cardTitle") or cat_key.capitalize()).strip()
+            target["giantWord"] = str(target.get("giantWord") or giant_def).strip()
+            target["bgColor"] = str(target.get("bgColor") or bg_def).strip()
+            target["textColor"] = str(target.get("textColor") or txt_def).strip()
+            photo = str(target.get("cutoutImage") or target.get("imageUrl") or "").strip()
+            target["cutoutImage"] = optimize_image_url(photo)
+            if photo and not target.get("imageUrl"):
+                target["imageUrl"] = target["cutoutImage"]
+            raw_status = str(target.get("status") or "").strip().lower()
+            if raw_status not in ("live", "soon"):
+                raw_status = "live" if (cat_key in ("chocolate", "ghee") and bool(photo)) else "soon"
+            if not photo:
+                raw_status = "soon"
+            target["status"] = raw_status
+            try:
+                order_val = int(target.get("order") if target.get("order") is not None else target.get("sortOrder", 0))
+            except (ValueError, TypeError):
+                order_val = 0
+            target["order"] = order_val
+            target["sortOrder"] = order_val
     return merged
 
 
